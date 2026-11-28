@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Khel Zone</title>
+<style>
+:root{--bg:#14123a;--sf:#211e5a;--ac:#ff4f7b;--cy:#3ddcff;--tx:#f3f1ff;--mu:#a9a5d8;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);min-height:100vh;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+h1{font-size:1.7rem;font-weight:800;padding:14px 2px 8px}
+h1 span{color:var(--cy)}
+#q{width:100%;padding:12px 14px;border-radius:14px;border:2px solid var(--sf);background:var(--sf);color:var(--tx);font-size:1rem}
+#q:focus{outline:none;border-color:var(--cy)}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0;scrollbar-width:none}
+#chips button{flex:none;padding:8px 16px;border-radius:99px;border:0;background:var(--sf);color:var(--mu);font-size:.9rem;font-weight:600}
+#chips button.on{background:var(--ac);color:#fff}
+#grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding-bottom:24px}
+@media(min-width:700px){#grid{grid-template-columns:repeat(4,1fr)}}
+.card{background:var(--sf);border-radius:16px;overflow:hidden;position:relative}
+.card img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:#2c2970}
+.card b{display:block;padding:10px 12px;font-size:.95rem}
+.card i{position:absolute;top:8px;right:10px;font-style:normal;font-size:1.1rem}
+.empty{grid-column:1/-1;text-align:center;color:var(--mu);padding:48px 12px;line-height:1.5}
+#pl{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:9;padding-top:env(safe-area-inset-top)}
+#pl.on{display:flex}
+#bar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg)}
+#bar b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#bar button{border:0;border-radius:10px;padding:8px 12px;background:var(--sf);color:var(--tx);font-size:1rem}
+#fr{flex:1;width:100%;border:0;background:#000}
+button:focus-visible{outline:2px solid var(--cy)}
+</style></head><body>
+<h1>Khel <span>Zone</span></h1>
+<input id="q" type="search" placeholder="Game dhundho">
+<div id="chips"></div>
+<div id="grid"><p class="empty">Games load ho rahe hain...</p></div>
+<div id="pl"><div id="bar"><button id="bk">Wapas</button><b id="tt"></b><button id="hv">♡</button><button id="fs">Full</button></div><iframe id="fr" allow="fullscreen;autoplay" sandbox="allow-scripts allow-same-origin allow-pointer-lock"></iframe></div>
+<script>
+// Yahan apna GitHub username aur repo ka naam daalo
+const CFG={owner:"YOUR_USERNAME",repo:"game-portal"};
+const BASE=`https://${CFG.owner}.github.io/${CFG.repo}/`;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let games=[],cat="All",q="",fav=ls.get("fav",[]),rec=ls.get("rec",[]),cur=null;
+
+async function load(){
+  try{const r=await fetch(BASE+"games.json?t="+Date.now());if(!r.ok)throw 0;games=await r.json()}
+  catch(e){$("#grid").innerHTML='<p class="empty">Games load nahi hue. Internet check karo aur app dobara kholo.</p>';return}
+  render();
+}
+function render(){
+  const cats=["All","Favorites","Recent",...new Set(games.map(g=>g.category).filter(Boolean))];
+  $("#chips").innerHTML=cats.map(c=>`<button data-c="${esc(c)}" class="${c==cat?"on":""}">${esc(c)}</button>`).join("");
+  let l=games.filter(g=>g.name.toLowerCase().includes(q));
+  if(cat=="Favorites")l=l.filter(g=>fav.includes(g.id));
+  else if(cat=="Recent")l=rec.map(id=>l.find(g=>g.id==id)).filter(Boolean);
+  else if(cat!="All")l=l.filter(g=>g.category==cat);
+  const msg=cat=="Favorites"?"Abhi koi favorite nahi. Game kholke ♡ dabao.":cat=="Recent"?"Abhi tak koi game nahi khela.":games.length?"Is naam ka koi game nahi mila.":"Abhi koi game nahi hai. Jaldi naye games aayenge.";
+  $("#grid").innerHTML=l.length?l.map(g=>`<div class="card" data-id="${esc(g.id)}"><img loading="lazy" alt="" src="${BASE}${esc(g.thumb)}"><b>${esc(g.name)}</b>${fav.includes(g.id)?"<i>♥</i>":""}</div>`).join(""):`<p class="empty">${msg}</p>`;
+}
+function open_(id){
+  cur=games.find(g=>g.id==id);if(!cur)return;
+  rec=[id,...rec.filter(x=>x!=id)].slice(0,20);ls.set("rec",rec);
+  $("#tt").textContent=cur.name;heart();
+  $("#fr").src=BASE+cur.file;$("#pl").classList.add("on");
+  history.pushState({p:1},"");
+}
+function close_(){$("#pl").classList.remove("on");$("#fr").src="about:blank";cur=null;render()}
+function heart(){$("#hv").textContent=cur&&fav.includes(cur.id)?"♥":"♡"}
+$("#grid").onclick=e=>{const c=e.target.closest(".card");if(c)open_(c.dataset.id)};
+$("#chips").onclick=e=>{const b=e.target.closest("button");if(b){cat=b.dataset.c;render()}};
+$("#q").oninput=e=>{q=e.target.value.toLowerCase().trim();render()};
+$("#bk").onclick=()=>history.back();
+window.onpopstate=()=>{if($("#pl").classList.contains("on"))close_()};
+$("#hv").onclick=()=>{if(!cur)return;fav=fav.includes(cur.id)?fav.filter(x=>x!=cur.id):[...fav,cur.id];ls.set("fav",fav);heart()};
+$("#fs").onclick=()=>{const f=$("#fr");(f.requestFullscreen||f.webkitRequestFullscreen||function(){}).call(f)};
+load();
+</script></body></html>
